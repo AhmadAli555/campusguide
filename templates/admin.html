@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Admin - CampusGuide{% endblock %}
+{% block content %}
+<h1>Administrator</h1>
+<p id="message" role="alert"></p>
+
+<h2>Services</h2>
+<div id="services"></div>
+<details>
+  <summary>Add a new service</summary>
+  <div id="newService"></div>
+</details>
+
+<h2>Staff accounts</h2>
+<table>
+  <thead><tr><th>Username</th><th>Role</th><th>Office</th><th></th></tr></thead>
+  <tbody id="staffRows"></tbody>
+</table>
+<h3>Add a staff account</h3>
+<form id="staffForm">
+  <label for="su">Username</label><input id="su" required>
+  <label for="sp">Password (at least 6 characters)</label><input id="sp" type="password" required>
+  <label for="ss">Office</label><select id="ss"></select>
+  <button type="submit">Add staff</button>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+const msg = document.getElementById("message");
+
+function serviceForm(s) {
+  s = s || {name: "", office: "", location: "", open_time: "09:00", close_time: "15:00",
+            avg_minutes: 5, what_to_bring: [], description: "", keywords: ""};
+  return `<form class="service-form" data-id="${s.id || ""}">
+    <label>Name <input name="name" value="${esc(s.name)}" required></label>
+    <label>Office <input name="office" value="${esc(s.office)}" required></label>
+    <label>Location <input name="location" value="${esc(s.location)}" required></label>
+    <label>Opens at (like 09:00) <input name="open_time" value="${esc(s.open_time)}" required></label>
+    <label>Closes at <input name="close_time" value="${esc(s.close_time)}" required></label>
+    <label>Average minutes per student <input name="avg_minutes" type="number" min="1" max="120" value="${esc(s.avg_minutes)}" required></label>
+    <label>What to bring (one item per line)
+      <textarea name="what_to_bring" rows="4">${esc(s.what_to_bring.join("\n"))}</textarea></label>
+    <label>Description <input name="description" value="${esc(s.description)}"></label>
+    <label>Search words <input name="keywords" value="${esc(s.keywords)}"></label>
+    <button type="submit">${s.id ? "Save changes" : "Add service"}</button>
+  </form>`;
+}
+
+async function loadServices() {
+  const services = await api("/api/services");
+  document.getElementById("services").innerHTML = services.map(s =>
+    `<details><summary>${esc(s.name)}</summary>${serviceForm(s)}</details>`).join("");
+  document.getElementById("newService").innerHTML = serviceForm();
+  document.getElementById("ss").innerHTML =
+    services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+}
+
+document.addEventListener("submit", async (ev) => {
+  const form = ev.target;
+  if (!form.classList.contains("service-form")) return;
+  ev.preventDefault();
+  const body = Object.fromEntries(new FormData(form).entries());
+  const id = form.dataset.id;
+  try {
+    await api(id ? "/api/admin/services/" + id : "/api/admin/services",
+              {method: id ? "PUT" : "POST", body: body});
+    msg.style.color = "#1d7a46"; msg.textContent = "Saved.";
+    loadServices();
+  } catch (e) {
+    msg.style.color = ""; msg.textContent = e.message;
+  }
+});
+
+async function loadStaff() {
+  const staff = await api("/api/admin/staff");
+  document.getElementById("staffRows").innerHTML = staff.map(u => `
+    <tr><td>${esc(u.username)}</td><td>${esc(u.role)}</td><td>${esc(u.service_name || "-")}</td>
+    <td>${u.role === "staff" ? `<button type="button" class="secondary" data-del="${u.id}">Delete</button>` : ""}</td></tr>`).join("");
+}
+
+document.getElementById("staffRows").addEventListener("click", async (ev) => {
+  const id = ev.target.dataset.del;
+  if (!id || !confirm("Delete this staff account?")) return;
+  try { await api("/api/admin/staff/" + id, {method: "DELETE"}); loadStaff(); }
+  catch (e) { msg.textContent = e.message; }
+});
+
+document.getElementById("staffForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/api/admin/staff", {method: "POST", body: {
+      username: document.getElementById("su").value,
+      password: document.getElementById("sp").value,
+      service_id: document.getElementById("ss").value}});
+    msg.style.color = "#1d7a46"; msg.textContent = "Staff account added.";
+    ev.target.reset();
+    loadStaff();
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+});
+
+loadServices().then(loadStaff).catch(e => { msg.textContent = e.message; });
+</script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Sign in - CampusGuide{% endblock %}
+{% block content %}
+<h1>Welcome to CampusGuide</h1>
+<p>Find the right university office, see what to bring, and join the line online.</p>
+
+<section>
+  <h2>Sign in with your university email</h2>
+  <form id="signinForm" data-next="{{ next_url }}">
+    <label for="email">University email</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" required
+           placeholder="BSEE26017@{{ domain }}">
+    <button type="submit">Continue</button>
+    <p id="message" role="alert"></p>
+  </form>
+  <p>Only students with a <strong>@{{ domain }}</strong> email can use this website.
+     Staff? <a href="/login">Log in here</a>.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+const form = document.getElementById("signinForm");
+form.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    await api("/api/student-login", {method: "POST", body: {email: document.getElementById("email").value}});
+    window.location = form.dataset.next;
+  } catch (e) {
+    document.getElementById("message").textContent = e.message;
+  }
+});
+</script>
+{% endblock %}

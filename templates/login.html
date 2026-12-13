@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Staff login - CampusGuide{% endblock %}
+{% block content %}
+<h1>Staff login</h1>
+<form id="loginForm">
+  <label for="username">Username</label>
+  <input id="username" name="username" autocomplete="username" required>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <button type="submit">Log in</button>
+  <p id="message" role="alert"></p>
+</form>
+<p>Are you a student? <a href="/signin">Sign in with your university email</a>.</p>
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById("loginForm").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  try {
+    const u = await api("/api/login", {method: "POST", body: {
+      username: document.getElementById("username").value,
+      password: document.getElementById("password").value}});
+    window.location = u.role === "admin" ? "/admin" : "/staff";
+  } catch (e) {
+    document.getElementById("message").textContent = e.message;
+  }
+});
+</script>
+{% endblock %}

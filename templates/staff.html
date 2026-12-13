@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Queue page - CampusGuide{% endblock %}
+{% block content %}
+<h1>Manage the line</h1>
+<label for="serviceSelect">Office</label>
+<select id="serviceSelect"></select>
+
+<section id="panel" aria-live="polite"></section>
+<p id="message" role="alert"></p>
+{% endblock %}
+{% block scripts %}
+<script>
+const select = document.getElementById("serviceSelect");
+const panel = document.getElementById("panel");
+const msg = document.getElementById("message");
+let current = null;   // the ticket in service
+let paused = false;
+
+async function loadServices() {
+  try {
+    const services = await api("/api/staff/services");
+    select.innerHTML = services.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join("");
+    refresh();
+  } catch (e) {
+    if (e.status === 401) window.location = "/login";
+    else msg.textContent = e.message;
+  }
+}
+
+async function refresh() {
+  if (!select.value) return;
+  try {
+    const d = await api("/api/staff/services/" + select.value + "/queue");
+    current = d.current;
+    paused = d.service.paused;
+    panel.innerHTML = `
+      <p class="big">${current ? "Now serving #" + current.number + " (" + esc(current.roll) + ")" : "Nobody is being served"}</p>
+      <p>${paused ? "The queue is PAUSED" : "The queue is running"} | ${d.waiting.length} waiting</p>
+      <div class="row">
+        <button type="button" id="nextBtn" ${current || d.waiting.length === 0 ? "disabled" : ""}>Call next</button>
+        <button type="button" id="finishBtn" ${current ? "" : "disabled"}>Finish visit</button>
+        <button type="button" id="missedBtn" class="secondary" ${current ? "" : "disabled"}>Mark as missed</button>
+        <button type="button" id="pauseBtn" class="secondary">${paused ? "Resume queue" : "Pause queue"}</button>
+      </div>
+      <h2>Waiting</h2>
+      <p>${d.waiting.length ? d.waiting.map(w => "#" + w.number + " (" + esc(w.roll) + ")").join(", ") : "Nobody is waiting."}</p>`;
+    document.getElementById("nextBtn").onclick = () => act("/api/staff/services/" + select.value + "/call-next");
+    document.getElementById("finishBtn").onclick = () => act("/api/staff/tickets/" + current.id + "/finish");
+    document.getElementById("missedBtn").onclick = () => act("/api/staff/tickets/" + current.id + "/missed");
+    document.getElementById("pauseBtn").onclick = () =>
+      act("/api/staff/services/" + select.value + "/pause", {paused: !paused});
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+}
+
+async function act(url, body) {
+  msg.textContent = "";
+  try {
+    await api(url, {method: "POST", body: body || {}});
+  } catch (e) {
+    msg.textContent = e.message;
+  }
+  refresh();
+}
+
+select.addEventListener("change", refresh);
+loadServices();
+setInterval(refresh, 5000);
+</script>
+{% endblock %}

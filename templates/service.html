@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ s.name }} - CampusGuide{% endblock %}
+{% block content %}
+<h1>{{ s.name }}</h1>
+<p>{{ s.description }}</p>
+
+<section>
+  <h2>Office information</h2>
+  <p><strong>{{ s.office }}</strong><br>{{ s.location }}<br>
+     Hours: {{ s.open_time }} - {{ s.close_time }} (Monday to Friday)</p>
+  <h3>What to bring</h3>
+  <ul>
+    {% for item in s.what_to_bring %}<li>{{ item }}</li>{% endfor %}
+  </ul>
+</section>
+
+<section>
+  <h2>The line</h2>
+  <p id="status"></p>
+  <p id="counts"></p>
+  <button type="button" id="joinBtn">Join the line</button>
+  <p id="message" role="alert"></p>
+</section>
+
+<section>
+  <h2>Join with your phone</h2>
+  <p>Scan this QR code to open this page.</p>
+  <img src="/qr/{{ s.id }}.png" alt="QR code for the {{ s.name }} page" width="160" height="160">
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+const serviceId = {{ s.id }};
+const joinBtn = document.getElementById("joinBtn");
+
+async function refresh() {
+  try {
+    const s = await api("/api/services/" + serviceId);
+    document.getElementById("status").innerHTML =
+      `<span class="badge ${s.is_open ? 'open' : 'closed'}">${s.is_open ? 'Open' : 'Closed'}</span> ` +
+      (s.is_open ? "" : esc(s.status_message));
+    document.getElementById("counts").textContent =
+      "Now serving: " + (s.now_serving === null ? "-" : "#" + s.now_serving) +
+      " | People waiting: " + s.waiting_count;
+    joinBtn.disabled = !s.is_open;
+  } catch (e) {
+    document.getElementById("status").textContent = "Could not load the line status.";
+  }
+}
+
+joinBtn.addEventListener("click", async () => {
+  const msg = document.getElementById("message");
+  joinBtn.disabled = true;
+  try {
+    const t = await api("/api/services/" + serviceId + "/join", {method: "POST"});
+    try { localStorage.setItem("campusguide_ticket", t.token); } catch (e) {}
+    window.location = "/ticket/" + t.token;
+  } catch (e) {
+    if (e.status === 409 && e.data.token) {          // already has a ticket
+      window.location = "/ticket/" + e.data.token;
+      return;
+    }
+    msg.textContent = e.message;
+    refresh();
+  }
+});
+
+refresh();
+setInterval(refresh, 10000);
+</script>
+{% endblock %}

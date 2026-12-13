@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Find my office - CampusGuide{% endblock %}
+{% block content %}
+<h1>Find the right office</h1>
+<div id="box" aria-live="polite">Loading...</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const box = document.getElementById("box");
+let contact = null;
+let firstTree = null;
+
+function showQuestion(node) {
+  box.innerHTML = `<h2>${esc(node.question)}</h2><div class="options"></div>`;
+  const holder = box.querySelector(".options");
+  node.options.forEach(opt => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = opt.label;
+    b.addEventListener("click", () => {
+      if (opt.next) showQuestion(opt.next);
+      else showResult(opt.service_id);
+    });
+    holder.appendChild(b);
+  });
+}
+
+async function showResult(serviceId) {
+  if (serviceId) {
+    const s = await api("/api/services/" + serviceId);
+    box.innerHTML = `
+      <h2>You should go to: ${esc(s.office)}</h2>
+      <p>${esc(s.name)} - ${esc(s.location)}<br>Hours: ${esc(s.open_time)} - ${esc(s.close_time)}</p>
+      <h3>Please bring</h3>
+      <ul>${s.what_to_bring.map(x => "<li>" + esc(x) + "</li>").join("")}</ul>
+      <a class="button" href="/service/${s.id}">Open service page and join the line</a>`;
+  } else {
+    box.innerHTML = `
+      <h2>We are not sure</h2>
+      <p>Please ask at the help desk:</p>
+      <p><strong>${esc(contact.office)}</strong><br>${esc(contact.location)}<br>
+         Email: ${esc(contact.email)}<br>Phone: ${esc(contact.phone)}</p>`;
+  }
+  const again = document.createElement("button");
+  again.type = "button";
+  again.textContent = "Start again";
+  again.className = "secondary";
+  again.addEventListener("click", () => showQuestion(firstTree));
+  box.appendChild(again);
+}
+
+api("/api/guide").then(data => {
+  contact = data.contact;
+  firstTree = data.tree;
+  showQuestion(firstTree);
+}).catch(e => { box.textContent = "Could not load the guide: " + e.message; });
+</script>
+{% endblock %}

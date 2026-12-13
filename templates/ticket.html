@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}My ticket - CampusGuide{% endblock %}
+{% block content %}
+<h1>My ticket</h1>
+<div id="ticket" data-token="{{ token }}" aria-live="polite">Loading...</div>
+<p id="message" role="alert"></p>
+{% endblock %}
+{% block scripts %}
+<script>
+const token = document.getElementById("ticket").dataset.token;
+const box = document.getElementById("ticket");
+try { localStorage.setItem("campusguide_ticket", token); } catch (e) {}
+
+const texts = {
+  waiting: "Waiting",
+  in_service: "It is your turn! Please go to the office now.",
+  done: "Finished. Thank you!",
+  missed: "Marked as missed. You can join the line again.",
+  cancelled: "You cancelled this ticket."
+};
+
+async function refresh() {
+  try {
+    const t = await api("/api/tickets/" + encodeURIComponent(token));
+    let html = `<p class="big">#${t.number}</p>
+      <p><strong>${esc(t.service_name)}</strong> - ${esc(t.office)}<br>${esc(t.location)}</p>
+      <p class="badge ${t.status === 'in_service' ? 'open' : 'closed'}">${esc(texts[t.status])}</p>`;
+    if (t.status === "waiting") {
+      html += `<p>People ahead of you: ${t.people_ahead}<br>
+               Approximate waiting time: ${t.wait_minutes} minutes (just a guess)</p>
+               <button type="button" id="cancelBtn" class="secondary">Cancel my ticket</button>`;
+    } else if (t.status === "missed" || t.status === "cancelled") {
+      html += `<a class="button" href="/service/${t.service_id}">Join again</a>`;
+    }
+    box.innerHTML = html;
+    const cancel = document.getElementById("cancelBtn");
+    if (cancel) cancel.addEventListener("click", cancelTicket);
+  } catch (e) {
+    box.textContent = e.message;
+  }
+}
+
+async function cancelTicket() {
+  if (!confirm("Do you really want to cancel your ticket?")) return;
+  try {
+    await api("/api/tickets/" + encodeURIComponent(token) + "/cancel", {method: "POST"});
+    refresh();
+  } catch (e) {
+    document.getElementById("message").textContent = e.message;
+  }
+}
+
+refresh();
+setInterval(refresh, 5000);
+</script>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}CampusGuide - Services{% endblock %}
+{% block content %}
+<h1>Which office do you need?</h1>
+<p>Search for a service, or <a href="/guide">answer a few questions</a> and we will tell you the office.</p>
+
+<label for="q">Search services</label>
+<input type="search" id="q" placeholder="for example: transcript, fee, card">
+
+<div id="list" class="cards" aria-live="polite">Loading services...</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const list = document.getElementById("list");
+
+async function loadServices() {
+  const q = document.getElementById("q").value;
+  try {
+    const services = await api("/api/services?q=" + encodeURIComponent(q));
+    if (services.length === 0) {
+      list.innerHTML = "<p>No service found. Try another word or use the <a href='/guide'>question guide</a>.</p>";
+      return;
+    }
+    list.innerHTML = services.map(s => `
+      <article class="card">
+        <h2>${esc(s.name)}</h2>
+        <p>${esc(s.description)}</p>
+        <p><strong>${esc(s.office)}</strong><br>${esc(s.location)}<br>Hours: ${esc(s.open_time)} - ${esc(s.close_time)}</p>
+        <p><span class="badge ${s.is_open ? 'open' : 'closed'}">${s.is_open ? 'Open' : 'Closed'}</span>
+           ${s.waiting_count} waiting</p>
+        <a class="button" href="/service/${s.id}">See details</a>
+      </article>`).join("");
+  } catch (e) {
+    list.textContent = "Could not load services: " + e.message;
+  }
+}
+
+document.getElementById("q").addEventListener("input", loadServices);
+loadServices();
+</script>
+{% endblock %}

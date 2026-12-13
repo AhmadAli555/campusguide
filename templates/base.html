@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CampusGuide{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to main content</a>
+  <header>
+    <nav aria-label="Main menu">
+      <a class="brand" href="/">CampusGuide</a>
+      {% set signed_in = session.get('student_email') or session.get('user_id') %}
+      {% if signed_in %}
+        <a href="/">Services</a>
+        <a href="/guide">Find my office</a>
+        <a href="#" id="myTicketLink" hidden>My ticket</a>
+      {% endif %}
+      {% if session.get('user_id') %}
+        <a href="/staff">Queue page</a>
+        {% if session.get('role') == 'admin' %}<a href="/admin">Admin</a>{% endif %}
+      {% else %}
+        <a href="/login">Staff login</a>
+      {% endif %}
+      {% if signed_in %}
+        <button type="button" id="logoutBtn" class="link-button">Log out ({{ session.get('username') or (session.get('student_email') or '').split('@')[0]|upper }})</button>
+      {% endif %}
+    </nav>
+  </header>
+  <main id="main">
+    {% block content %}{% endblock %}
+  </main>
+  <footer>CampusGuide - semester project (sample data only, no student records are used)</footer>
+  <script src="{{ url_for('static', filename='common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
