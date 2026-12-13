@@ -5,10 +5,10 @@ and join a queue online (with a ticket number and an estimated waiting time). St
 in order, and an administrator manages the offices and staff accounts.
 
 Made for the **Applications of ICT** lab semester project by Ahmad Ali (BSEE26017) and
-Armaghan Ul Haq (BSEE26103). Instructor: Sir Abdul Wahab.
+Armaghan Ul Haq (BSEE26107). Instructor: Sir Abdul Wahab.
 
-- **Live website:** `PASTE YOUR PYTHONANYWHERE LINK HERE`
-- **GitHub:** `PASTE YOUR GITHUB LINK HERE`
+- **Live website:** https://campusguide123.pythonanywhere.com
+- **GitHub:** https://github.com/AhmadAli555/campusguide
 
 > All office information is made-up sample data. The website does not use any real student records.
 
